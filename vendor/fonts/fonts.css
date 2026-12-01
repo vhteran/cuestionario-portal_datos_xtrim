@@ -1,0 +1,15 @@
+/* Fuentes locales del portal. Sin CDN: los archivos .woff2 viven en esta carpeta.
+   Si un archivo falta, el navegador usa la alternativa definida en --font-body / --font-mono
+   (system-ui, Segoe UI, Menlo), así que el portal sigue siendo legible.
+   Descargados de fonts.gstatic.com el 2026-11-22 (subconjunto latino). Licencia SIL Open Font License 1.1:
+     PlusJakartaSans-Variable.woff2  (pesos 300–800)
+     DMMono-Regular.woff2, DMMono-Medium.woff2
+     Ubuntu-Medium.woff2             (solo para el logotipo «xtrim»; Ubuntu Font Licence 1.0) */
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:300 800;font-display:swap;
+  src:local('Plus Jakarta Sans'),url('PlusJakartaSans-Variable.woff2') format('woff2')}
+@font-face{font-family:'DM Mono';font-style:normal;font-weight:400;font-display:swap;
+  src:local('DM Mono'),local('DMMono-Regular'),url('DMMono-Regular.woff2') format('woff2')}
+@font-face{font-family:'DM Mono';font-style:normal;font-weight:500;font-display:swap;
+  src:local('DM Mono Medium'),local('DMMono-Medium'),url('DMMono-Medium.woff2') format('woff2')}
+@font-face{font-family:'Ubuntu';font-style:normal;font-weight:500;font-display:swap;
+  src:local('Ubuntu Medium'),local('Ubuntu-Medium'),url('Ubuntu-Medium.woff2') format('woff2')}

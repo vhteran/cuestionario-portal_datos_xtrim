@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Cuestionario · Portal de Datos</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<style>
+:root{--bg:#F4F6F9;--surface:#FFFFFF;--surface-2:#F4F6F9;--ink:#1E293B;--ink-2:#334155;--muted:#5B6779;--line:#D8DFE7;--line-strong:#B8C3D0;
+  --accent:#83378F;--accent-hover:#6E3279;--accent-soft:#F2ECF4;--ok:#2F7D6D;--ok-soft:#E6F2EF;--crit:#A8425A;--crit-soft:#F7E8EC;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#11171C;--surface:#161B20;--surface-2:#1F272D;--ink:#E8ECF0;--ink-2:#C9D2DA;--muted:#92A4B3;--line:#37444F;--line-strong:#4A5A66;
+  --accent:#B5A3BE;--accent-hover:#C9BAD0;--accent-soft:#26222B;--ok:#6FBFAE;--ok-soft:#14302B;--crit:#E08AA0;--crit-soft:#33202A;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 16px 64px}
+header .eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:26px;line-height:1.2;margin:6px 0 8px;text-wrap:balance}
+h2{font-size:18px;margin:0 0 4px}
+h3{font-size:15px;margin:0}
+p{margin:0 0 10px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:16px}
+.card.sub{border-left:4px solid var(--accent)}
+.note{background:var(--accent-soft);border-radius:8px;padding:12px 14px;margin-top:12px}
+.note ul{margin:6px 0 0;padding-left:18px}
+.q{margin-top:16px}
+.q>.lbl,legend{display:block;font-weight:600;margin-bottom:6px;padding:0}
+.req{color:var(--crit)}
+fieldset{border:0;margin:16px 0 0;padding:0;min-width:0}
+.opts{display:grid;gap:6px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--surface)}
+.opt:hover{border-color:var(--line-strong)}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.opt input{margin:3px 0 0;accent-color:var(--accent);flex:none}
+input[type=text],select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;padding:9px 11px}
+textarea{min-height:76px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.other{margin-top:6px}
+.btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:12px 22px;background:var(--accent);color:#fff;cursor:pointer}
+@media (prefers-color-scheme:dark){.btn{color:#161B20}}
+.btn:hover{background:var(--accent-hover)}.btn[disabled]{opacity:.6;cursor:default}
+.foot{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:20px}
+.err{color:var(--crit);font-weight:600;margin:0}
+.state{text-align:center;padding:40px 18px}
+.state .big{font-size:20px;font-weight:700;margin-bottom:6px}
+.done{background:var(--ok-soft);border-color:var(--ok)}
+.bad{outline:2px solid var(--crit);outline-offset:3px;border-radius:8px}
+@media (max-width:560px){.two{grid-template-columns:1fr}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<main id="app"><div class="card state"><p class="muted">Cargando el cuestionario…</p></div></main>
+<script src="config.js"></script>
+<script>
+(function(){
+'use strict';
+var app=document.getElementById('app');
+var cfg=((window.DGH_CONFIG||{}).supabase)||{};
+var id=(new URLSearchParams(location.search).get('c')||'').trim();
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function state(big,txt,cls){app.innerHTML='<div class="card state '+(cls||'')+'"><p class="big">'+esc(big)+'</p><p class="muted">'+esc(txt)+'</p></div>'}
+function rpc(fn,body){
+  return fetch(String(cfg.url).replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.anonKey,Authorization:'Bearer '+cfg.anonKey},body:JSON.stringify(body)})
+    .then(function(r){return r.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok)throw new Error((j&&j.message)||'No se pudo conectar con el portal.');return j})});
+}
+if(!cfg.url||!cfg.anonKey||/service_role|sb_secret_/.test(cfg.anonKey)){state('El cuestionario no está disponible','Falta la configuración de conexión del portal. Avisa a quien te envió el enlace.');return}
+if(!/^[A-Za-z0-9_-]{16,40}$/.test(id)){state('Enlace incompleto','Abre el cuestionario desde el enlace completo que recibiste.');return}
+
+rpc('encuesta_ver',{p_id:id}).then(function(s){
+  if(!s||!s.data){state('No encontramos este cuestionario','Revisa que el enlace esté completo o pide uno nuevo.');return}
+  if(!s.open){state('Este cuestionario ya está cerrado','Gracias por tu interés. Ya no recibe respuestas.');return}
+  render(s.data);
+}).catch(function(e){state('No se pudo abrir el cuestionario',e.message||'Inténtalo de nuevo en unos minutos.')});
+
+var REL=[['creo','Lo capturo o lo genero en mi proceso'],['decido','Decido sus reglas o definiciones'],['uso','Solo lo uso (reportes, campañas, operación)'],['no','No lo uso']];
+var DISP=[['si','Sí'],['cond','Sí, con condiciones'],['no','No']];
+var ESTR=[['uno','Un solo dueño para todo el dominio'],['sub','Un dueño por subdominio'],['ns','No estoy seguro']];
+var B2B=[['si','Sí, B2B necesita un dueño aparte'],['no','No, el mismo dueño cubre B2C y B2B'],['ns','No estoy seguro']];
+
+function radios(name,opts){return '<div class="opts">'+opts.map(function(o){return '<label class="opt"><input type="radio" name="'+name+'" value="'+esc(o[0])+'"><span>'+esc(o[1])+'</span></label>'}).join('')+'</div>'}
+function pick(name,label,opts,extra){
+  return '<div class="q"><label class="lbl" for="'+name+'">'+label+'</label><select id="'+name+'" name="'+name+'" data-other="'+name+'_o"><option value="">Elige una opción…</option>'+
+    opts.map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>'}).join('')+(extra||[]).map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>'}).join('')+
+    '<option value="__otro">Otra persona o área…</option></select><input class="other" type="text" id="'+name+'_o" name="'+name+'_o" maxlength="120" placeholder="Escribe el nombre" aria-label="Otra persona o área" hidden></div>';
+}
+
+function render(D){
+  var subs=(D.subs||[]).slice(0,8),cands=(D.cands||[]).slice(0,20),areas=(D.areas||[]).slice(0,30);
+  document.title=(D.title||'Cuestionario')+' · Portal de Datos';
+  var cOpts=cands.map(function(c){return [c.name,c.name+(c.title?' · '+c.title:'')]});
+  var aOpts=areas.map(function(a){return [a,a]});
+  var scopes=[['DOM','Todo el dominio '+(D.domName||'')]].concat(subs.filter(function(s){return s.id!=='DOM'}).map(function(s){return [s.id,s.name]}));
+  var h='<header><div class="eyebrow">Portal de Datos · Gobierno de datos</div><h1>'+esc(D.title||'Cuestionario')+'</h1>'+
+    '<p class="muted">Toma unos 5 minutos. Tus respuestas ayudan al Comité de Datos a designar a los responsables; no son una decisión ni un compromiso.</p></header>'+
+    '<section class="card"><h2>Qué es un Data Owner</h2><p>Es la persona de negocio que responde por un conjunto de datos. No lo administra en los sistemas: decide qué significa y cuándo está bien.</p>'+
+    '<div class="note"><b>En la práctica:</b><ul><li>Aprueba las definiciones y las reglas de calidad de sus datos.</li><li>Resuelve cuando dos áreas usan una cifra o una definición distinta.</li><li>Prioriza qué problemas de datos se corrigen primero.</li><li>Se apoya en un Data Steward de su equipo para el trabajo del día a día.</li></ul></div>'+
+    (D.domName?'<p class="small muted" style="margin:12px 0 0"><b>Dominio '+esc(D.domName)+'.</b> '+esc(D.scope||'')+'</p>':'')+'</section>'+
+    '<form id="f" novalidate><section class="card"><h2>Sobre ti</h2><div class="two">'+
+    '<div class="q"><label class="lbl" for="nombre">Nombre y apellido <span class="req" aria-hidden="true">*</span></label><input type="text" id="nombre" name="nombre" maxlength="80" autocomplete="name" required></div>'+
+    '<div class="q"><label class="lbl" for="cargo">Cargo o área</label><input type="text" id="cargo" name="cargo" maxlength="100" autocomplete="organization-title"></div></div></section>';
+  subs.forEach(function(s,i){var k='s'+i;
+    h+='<section class="card sub"><div class="small muted">'+(s.id==='DOM'?'Dominio':'Subdominio '+(i+1)+' de '+subs.length)+'</div><h2>'+esc(s.name)+'</h2>'+(s.desc?'<p class="muted">'+esc(s.desc)+'</p>':'')+
+      '<fieldset><legend>¿Cuál es la relación de tu área con estos datos? <span class="req" aria-hidden="true">*</span></legend>'+radios(k+'_rel',REL)+'</fieldset>'+
+      pick(k+'_aut','Cuando hay dos definiciones o dos cifras distintas, ¿quién decide hoy cuál vale?',cOpts,[['__nadie','Hoy nadie lo decide']])+
+      pick(k+'_imp','Si estos datos están mal, ¿qué área sufre más la consecuencia?',aOpts)+
+      pick(k+'_own','¿Quién debería ser el Data Owner de estos datos?',cOpts,[['__ns','No lo sé']])+'</section>';
+  });
+  h+='<section class="card"><h2>Tu disposición</h2>'+
+    '<fieldset><legend>¿Aceptarías ser Data Owner? <span class="req" aria-hidden="true">*</span></legend>'+radios('disp',DISP)+'</fieldset>'+
+    '<div id="dispMore" hidden><fieldset><legend>¿De qué parte?</legend><div class="opts">'+scopes.map(function(o){return '<label class="opt"><input type="checkbox" name="dispEn" value="'+esc(o[0])+'"><span>'+esc(o[1])+'</span></label>'}).join('')+'</div></fieldset>'+
+    '<div class="q" id="condQ" hidden><label class="lbl" for="cond">¿Con qué condiciones?</label><textarea id="cond" name="cond" maxlength="600"></textarea></div>'+
+    '<div class="q"><label class="lbl" for="steward">¿A quién de tu equipo designarías como Data Steward para el día a día?</label><input type="text" id="steward" name="steward" maxlength="120" placeholder="Nombre y cargo"></div></div></section>'+
+    '<section class="card"><h2>Cómo organizarlo</h2>'+
+    (subs.length>1?'<fieldset><legend>¿Qué estructura funciona mejor para el dominio?</legend>'+radios('estr',ESTR)+'</fieldset>':'')+
+    (D.b2b?'<fieldset><legend>¿Los clientes corporativos (B2B) necesitan un Data Owner aparte?</legend>'+radios('b2b',B2B)+'</fieldset>':'')+
+    '<div class="q"><label class="lbl" for="coment">Comentarios</label><textarea id="coment" name="coment" maxlength="1200" placeholder="Algo que el Comité deba tener en cuenta"></textarea></div></section>'+
+    '<div class="foot"><button class="btn" type="submit" id="send">Enviar respuestas</button><p class="err" id="err" role="alert"></p></div>'+
+    '<p class="small muted" style="margin-top:14px">Tu nombre y tus respuestas se guardan en el Portal de Datos y solo los ve el equipo de gobierno de datos, para preparar la decisión del Comité de Datos.</p></form>';
+  app.innerHTML=h;
+  var f=document.getElementById('f');
+  f.addEventListener('change',function(e){var t=e.target;
+    if(t.tagName==='SELECT'&&t.dataset.other){var o=document.getElementById(t.dataset.other);o.hidden=t.value!=='__otro';if(!o.hidden)o.focus()}
+    if(t.name==='disp'){document.getElementById('dispMore').hidden=t.value==='no';document.getElementById('condQ').hidden=t.value!=='cond'}
+    var b=t.closest('.bad');if(b)b.classList.remove('bad');
+  });
+  f.addEventListener('submit',function(e){e.preventDefault();
+    var fd=new FormData(f),err=document.getElementById('err'),btn=document.getElementById('send');err.textContent='';
+    var txt=function(n){return String(fd.get(n)||'').trim()};
+    var sel=function(n){var v=txt(n);return v==='__otro'?(txt(n+'_o')?'Otro: '+txt(n+'_o'):''):v==='__nadie'?'Hoy nadie lo decide':v==='__ns'?'No lo sé':v};
+    var miss=null,flag=function(el){if(el&&!miss){miss=el}if(el)el.classList.add('bad')};
+    if(txt('nombre').length<3)flag(document.getElementById('nombre'));
+    var out={v:1,nombre:txt('nombre'),cargo:txt('cargo'),sub:{}};
+    subs.forEach(function(s,i){var k='s'+i,rel=txt(k+'_rel');if(!rel)flag(f.querySelector('[name="'+k+'_rel"]').closest('fieldset'));
+      out.sub[s.id]={rel:rel,aut:sel(k+'_aut'),imp:sel(k+'_imp'),own:sel(k+'_own')}});
+    out.disp=txt('disp');if(!out.disp)flag(f.querySelector('[name="disp"]').closest('fieldset'));
+    if(out.disp&&out.disp!=='no'){out.dispEn=fd.getAll('dispEn');out.cond=out.disp==='cond'?txt('cond'):'';out.steward=txt('steward')}
+    out.estr=txt('estr');out.b2b=txt('b2b');out.coment=txt('coment');
+    if(miss){err.textContent='Faltan respuestas obligatorias (marcadas con *).';miss.scrollIntoView({block:'center',behavior:'smooth'});if(miss.focus)miss.focus({preventScroll:true});return}
+    btn.disabled=true;btn.textContent='Enviando…';
+    rpc('encuesta_responder',{p_id:id,p_data:out}).then(function(){
+      state('Gracias, '+out.nombre.split(/\s+/)[0]+'. Recibimos tus respuestas.','Ya puedes cerrar esta página. Si necesitas corregir algo, vuelve a abrir el enlace y responde otra vez: se tomará tu última respuesta.','done');window.scrollTo(0,0);
+    }).catch(function(e2){btn.disabled=false;btn.textContent='Enviar respuestas';err.textContent=e2.message||'No se pudo enviar. Inténtalo de nuevo.'});
+  });
+}
+})();
+</script>
+</body>
+</html>
